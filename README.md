@@ -1,64 +1,54 @@
 # 你是团队里的哪种 AI 推动者？
 
-AIPTI 在线测评成品：介绍首页、角色图鉴、36 道随机排序的情境题，以及八种动物角色、详细解读和雷达分析结果页。
+本仓库支持两种部署：GitHub Pages 全静态版，以及原有 Cloudflare Workers 版。
 
-## 网站如何运行
+## GitHub Pages：全部托管在 GitHub
 
-- `web/`：原生 HTML、CSS、JavaScript 页面和本地图片、图表库。
-- `server/`：题库、计分规则与提交接口；得分由服务端计算。
-- `scripts/build.mjs`：将页面资源与接口打包为 Cloudflare Worker。
-- `tests/`：计分、输入校验和选项随机排序测试。
-- `wrangler.jsonc`：Cloudflare Workers 部署配置。
+GitHub Actions 自动构建、测试并发布网页。题库和原有计分模块一起发布到浏览器，不再请求服务端计分。原题目、分值、题数归一化、反差提醒、角色判定、并列与复合型展示、雷达值及结果编号均保留。**同一组答案及岗位，结果与原服务端版完全一致。**
 
-GitHub 保存源码；Cloudflare Workers 运行网站和计分接口。此项目需要服务端接口，不能直接通过 GitHub Pages 完整运行。
+静态版的计分源码可在浏览器中查看；适用于当前匿名自测。草稿仍只保存在当前标签页的 sessionStorage 中。
 
-## 一键连接 Cloudflare 部署
+### 首次开启
 
-1. 登录 https://dash.cloudflare.com/ 。
-2. 打开 **Workers & Pages**，点击 **Create application**。
-3. 选择 GitHub 仓库导入入口（例如 **Import a repository / Connect GitHub**），授权访问本仓库。
-4. 选择 `xiaoyue178/aipti-assessment`，使用 Workers 部署流程。
-5. 核对设置：
+1. 将本项目文件上传到 GitHub 仓库根目录，确保 `.github/workflows/pages.yml` 一并上传。Mac 访达按 `Command + Shift + .` 可显示隐藏的 `.github` 文件夹。
+2. 打开仓库 **Settings → Pages**。
+3. 在 **Build and deployment → Source** 选择 **GitHub Actions**。
+4. 打开 **Actions → Deploy AIPTI to GitHub Pages → Run workflow**，选择 `main` 并运行。
+5. 流程完成后，打开 Deploy 页给出的链接。当前仓库的预期地址为 https://xiaoyue178.github.io/aipti-assessment/ 。
 
-| 设置 | 填写内容 |
-| --- | --- |
-| Worker 名称 | `aipti-assessment` |
-| 生产分支 | `main` |
-| 根目录 | 仓库根目录，保持默认 |
-| Build command | `npm run build` |
-| Deploy command | `npx wrangler deploy` |
+以后向 `main` 提交修改会自动重新测试、发布。无需 Cloudflare、服务器、数据库、业务 API Key 或手动添加密钥。GitHub Pages 的网络可达性取决于访问地区和运营商。
 
-6. 点击 **Deploy**。成功后打开 Cloudflare 提供的 `workers.dev` 地址。
+### 本地检查
 
-不需要数据库、业务 API Key 或运行时环境变量。`.node-version` 已指定 Node.js 24。以后 GitHub 的 `main` 分支更新后，Cloudflare 会自动重新构建、部署。
-
-## 本地运行和检查
-
-安装 Node.js 24，然后在项目目录运行：
+使用 Node.js 24。本项目无 npm 第三方依赖，不需要 npm install。
 
 ```sh
-npm run dev
-```
-
-浏览器打开 http://127.0.0.1:4173 。本项目没有第三方 npm 依赖。
-
-```sh
+npm run build:pages
 npm test
-npm run build
-npm run check
+npm run check:pages
+npm run dev:pages
 ```
 
-构建输出为 `dist/server/index.js`。构建产物由 Cloudflare 自动生成，不需要手动上传。
+浏览器打开 http://127.0.0.1:4174/aipti-assessment/ 。支持 GitHub 项目子目录，也支持独立域名根目录。
 
-## 当前产品规则
+静态产物为 `dist/pages/`，由 Actions 的 `upload-pages-artifact` 和 `deploy-pages` 发布。
 
-- 题目和选项分别随机排序；显示的 A–E 仅代表展示位置，不改变原选项分值。
-- 按各维度题数归一化，沿用当前计分与结果判定规则。
-- 原 36 题未增加不计分的取舍题；多项高分及完全并列沿用现有结果展示。
-- 草稿保存在浏览器当前标签页的 sessionStorage；无数据库、姓名或联系方式字段。
+### 计分一致性的验证
 
-## 修改位置
+`tests/pages.test.mjs` 将原 HTTP 接口与构建后的浏览器版本进行逐字段比较：1,041 组答案，各测试未确认与已确认两种状态，共 2,082 次对比；覆盖八种主角色、多维并列、全高、全零和随机答案。也验证无效提交、随机顺序和配置隔离。`engine/` 的三个模块从 `server/` 逐字节复制，不重写公式。
 
-界面样式位于 `web/assets/style.css`，页面交互位于 `web/assets/app.js`，题目位于 `server/questions.js`，计分和角色结果位于 `server/model.js` 与 `server/assessment.js`。修改后运行测试和构建再提交。
+## Cloudflare Workers：保留原有构建
+
+`npm run build`、`npm run dev` 和 `wrangler.jsonc` 保留原有 Worker 用法。Cloudflare 的构建命令仍是 `npm run build`，部署命令仍是 `npx wrangler deploy`。Pages 使用独立的 `npm run build:pages`，不会改变该构建产物。
+
+## 文件位置
+
+- `web/`：页面、样式、图片、图表库；`static-client.js` 仅用于 Pages 构建。
+- `server/`：题库、计分、角色和原 HTTP 接口；两种部署共用计分模块。
+- `scripts/build-pages.mjs`：构建静态版，调整资源路径和计算调用。
+- `.github/workflows/pages.yml`：Pages 自动发布工作流。
+- `tests/`：原测试与 Pages 对照测试。
+
+岗位选择不影响分值。原 36 题没有增加额外取舍题，多项高分、完全并列沿用当前规则。页面维持现有八种动物、主题色与雷达分析。
 
 `web/assets/echarts.min.js` 保留其原有 Apache ECharts 开源声明。
